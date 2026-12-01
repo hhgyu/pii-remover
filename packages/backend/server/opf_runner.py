@@ -25,6 +25,7 @@ from .config import Settings, get_settings
 from .detection_policy import should_keep_span
 from .onnx_providers import confirm_providers, preferred_providers
 from .schemas import Detection, OpfLabel, RedactResponse
+from .torch_cuda import TorchCudaSession, opf_calibration_path
 
 log = logging.getLogger(__name__)
 
@@ -341,6 +342,15 @@ class OpfRunner:
             if self._session is not None:
                 return
 
+            if self._settings.torch_cuda:
+                session = TorchCudaSession.load(self._settings)
+                self._viterbi_biases = self._load_viterbi_biases(opf_calibration_path(self._settings))
+                self._id2label = dict(session.model.config.id2label)
+                self._tokenizer = session.tokenizer
+                self._loaded_variant = "fp16"
+                self._session = session
+                return
+
             errors: list[str] = []
             for variant in self._variant_order():
                 try:
@@ -455,9 +465,12 @@ class OpfRunner:
         inputs = dict(encoded)
         offsets = np.asarray(inputs.pop("offset_mapping"))[0]
         t1 = perf_counter() if profile else 0.0
-        outputs = session.run(None, self._session_inputs(session, inputs))
+        logits = (
+            session.logits(inputs)
+            if isinstance(session, TorchCudaSession)
+            else np.asarray(session.run(None, self._session_inputs(session, inputs))[0])[0]
+        )
         t2 = perf_counter() if profile else 0.0
-        logits = np.asarray(outputs[0])[0]
         pred_ids = _viterbi_decode(logits, id2label, viterbi_biases)
         pred_scores = _softmax(logits)
         spans = _decode_bioes(pred_ids, pred_scores, offsets, text, id2label)

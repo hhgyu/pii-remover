@@ -15,11 +15,14 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import logging
+import os
+import sys
 import time
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
 from typing import Final
 
+import httpx
 from fastapi import FastAPI, Request, Response
 
 from . import __version__
@@ -29,7 +32,9 @@ from .api import redact as redact_api
 from .api import redact_image as redact_image_api
 from .api import warmup as warmup_api
 from .config import get_korean_ner_settings, get_settings
+from .failover import try_remote
 from .korean_ner_runner import KoreanNerRunner
+from .macos_awake import AwakeOnAC
 from .opf_runner import OpfRunner
 
 log = logging.getLogger(__name__)
@@ -136,7 +141,17 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         monitor_task = asyncio.create_task(_idle_unload_monitor(app))
 
     try:
-        yield
+        primary = os.getenv("PII_PRIMARY_URL", "").rstrip("/")
+        if primary:
+            url = httpx.URL(primary)
+            if url.scheme not in {"http", "https"} or not url.host or url.raw_path != b"/" or url.userinfo or url.fragment:
+                raise ValueError("PII_PRIMARY_URL must be an HTTP(S) origin without credentials")
+            async with httpx.AsyncClient(trust_env=False, timeout=httpx.Timeout(300, connect=2)) as client:
+                app.state.remote_primary = (primary, client)
+                yield
+        else:
+            app.state.remote_primary = None
+            yield
     finally:
         if monitor_task is not None:
             monitor_task.cancel()
@@ -182,6 +197,11 @@ async def _track_redact_activity(
     """
 
     tracked = request.url.path.startswith(_ACTIVITY_PATH_PREFIXES)
+    remote = getattr(request.app.state, "remote_primary", None)
+    if tracked and remote is not None:
+        response = await try_remote(request, remote[1], remote[0])
+        if response is not None:
+            return response
     if tracked:
         _mark_activity(request.app)
     try:
@@ -207,6 +227,8 @@ def create_app() -> FastAPI:
         lifespan=lifespan,
     )
     app.middleware("http")(_track_redact_activity)
+    if sys.platform == "darwin" and os.getenv("PII_MACOS_AWAKE_ON_AC") == "1":
+        app.add_middleware(AwakeOnAC)
     app.include_router(health_api.router)
     app.include_router(warmup_api.router)
     app.include_router(redact_api.router)

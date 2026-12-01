@@ -32,6 +32,7 @@ import numpy as np
 from .config import KoreanNerSettings, get_korean_ner_settings
 from .detection_policy import is_category_enabled
 from .onnx_providers import confirm_providers, preferred_providers
+from .torch_cuda import TorchCudaSession
 
 log = logging.getLogger(__name__)
 
@@ -255,6 +256,12 @@ class KoreanNerRunner:
         with self._load_lock:
             if self._session is not None:
                 return
+            if self._settings.torch_cuda:
+                session = TorchCudaSession.load(self._settings)
+                self._id2label = dict(session.model.config.id2label)
+                self._tokenizer = session.tokenizer
+                self._session = session
+                return
             log.info(
                 "loading Korean NER ONNX model id=%s device=%s",
                 self._settings.model_id,
@@ -337,9 +344,12 @@ class KoreanNerRunner:
         inputs = dict(encoded)
         offsets = np.asarray(inputs.pop("offset_mapping"))[0]
         t1 = perf_counter() if profile else 0.0
-        outputs = session.run(None, self._session_inputs(session, inputs))
+        logits = (
+            session.logits(inputs)
+            if isinstance(session, TorchCudaSession)
+            else np.asarray(session.run(None, self._session_inputs(session, inputs))[0])[0]
+        )
         t2 = perf_counter() if profile else 0.0
-        logits = np.asarray(outputs[0])[0]
         pred_ids = logits.argmax(axis=-1)
         pred_scores = _softmax(logits)
         spans = [

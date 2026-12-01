@@ -41,10 +41,12 @@ describe("Windows login startup", () => {
     }
   });
   test("quotes paths and argument values as PowerShell literals", () => {
-    const script = startupRunner({ bun: "C:\\Tools\\Bun's folder\\bun.exe", script: "D:\\한글 & repo\\start.ts", host: "127.0.0.1", port: "8000", log: "D:\\repo\\startup.log" });
+    const script = startupRunner({ bun: "C:\\Tools\\Bun's folder\\bun.exe", script: "D:\\한글 & repo\\start.ts", host: "127.0.0.1", port: "8000", log: "D:\\repo\\startup.log", variant: "cuda-fp16", primaryUrl: "http://192.168.2.22:8000" });
     expect(script).toContain("'C:\\Tools\\Bun''s folder\\bun.exe'");
     expect(script).toContain("'\"D:\\한글 & repo\\start.ts\"'");
     expect(script).toContain("'\"--skip-install\"', '\"--host\"', '\"127.0.0.1\"', '\"--port\"', '\"8000\"'");
+    expect(script).toContain("'\"--variant\"', '\"cuda-fp16\"'");
+    expect(script).toContain("'\"--primary-url\"', '\"http://192.168.2.22:8000\"'");
     expect(script).toContain("-RedirectStandardOutput 'D:\\repo\\startup.log'");
     expect(script).toContain("-RedirectStandardError 'D:\\repo\\startup.log.error.log'");
   });

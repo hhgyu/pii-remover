@@ -15,12 +15,13 @@ export async function launchBackground(runner: string): Promise<void> {
   });
 }
 
-export async function backendReady(url: string): Promise<boolean> {
+export async function backendReady(url: string, provider?: string): Promise<boolean> {
   try {
     const response = await fetch(url, { signal: AbortSignal.timeout(2000) });
     if (!response.ok) return false;
-    const health = await response.json() as { ok?: boolean; model_loaded?: boolean };
-    return health.ok === true && health.model_loaded === true;
+    const health = await response.json() as { ok?: boolean; model_loaded?: boolean; providers?: string[] };
+    return health.ok === true && health.model_loaded === true &&
+      (provider === undefined || health.providers?.[0] === provider);
   } catch { return false; }
 }
 
@@ -34,17 +35,22 @@ function psLiteral(value: string): string {
   return "'" + value.replaceAll("'", "''") + "'";
 }
 
-export function startupRunner(options: { bun: string; script: string; host: string; port: string; log: string }): string {
+type StartupOptions = { bun: string; script: string; host: string; port: string; variant?: string; primaryUrl?: string };
+
+export function startupRunner(options: StartupOptions & { log: string }): string {
+  const args = [options.script, "--skip-install", "--host", options.host, "--port", options.port];
+  if (options.variant) args.push("--variant", options.variant);
+  if (options.primaryUrl) args.push("--primary-url", options.primaryUrl);
   return [
     "$ErrorActionPreference = 'Stop'",
-    `$arguments = @(${[options.script, "--skip-install", "--host", options.host, "--port", options.port].map(value => psLiteral('"' + value.replaceAll('"', '\\"') + '"')).join(", ")})`,
+    `$arguments = @(${args.map(value => psLiteral('"' + value.replaceAll('"', '\\"') + '"')).join(", ")})`,
     `$process = Start-Process -FilePath ${psLiteral(options.bun)} -ArgumentList $arguments -WindowStyle Hidden -RedirectStandardOutput ${psLiteral(options.log)} -RedirectStandardError ${psLiteral(options.log + ".error.log")} -Wait -PassThru`,
     "exit $process.ExitCode",
     "",
   ].join("\r\n");
 }
 
-export function registerAutoStart(options: { appData: string; backend: string; bun: string; script: string; host: string; port: string }): { entry: string; log: string; runner: string } {
+export function registerAutoStart(options: StartupOptions & { appData: string; backend: string }): { entry: string; log: string; runner: string } {
   const cache = join(options.backend, ".cache");
   mkdirSync(cache, { recursive: true });
   const runner = join(cache, "windows-startup.ps1");

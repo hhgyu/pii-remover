@@ -67,7 +67,7 @@ curl -s -X POST http://localhost:8000/redact/batch \
   -d '{"texts":["foo@bar.com","just plain text"]}'
 ```
 
-## Windows native (CPU, no Docker)
+## Windows native (no Docker)
 
 Install Python 3.11 with the Windows `py` launcher, then run from the repo root:
 
@@ -75,15 +75,49 @@ Install Python 3.11 with the Windows `py` launcher, then run from the repo root:
 npm run backend:up:windows -- --host 127.0.0.1 --port 8000
 ```
 
+Choose the inference runtime with `--variant`:
+
+| Value | Runtime | Virtual environment |
+| --- | --- | --- |
+| `cpu` (default) | ONNX Runtime on CPU | `.venv` |
+| `onnx-gpu` | ONNX Runtime on NVIDIA CUDA | `.venv-gpu` |
+| `cuda-fp16` | PyTorch CUDA 12.8, original weights loaded as FP16, no ONNX Runtime | `.venv-torch-cuda` |
+
+```powershell
+npm run backend:up:windows -- --variant cuda-fp16 --auto-start
+```
+
+GPU variants require a compatible NVIDIA driver. Auto-start saves the variant
+you chose. If another variant is already running on the same port, stop it
+and rerun the command to switch the live server.
+
+To prefer another pii-remover backend while keeping this backend as a fallback:
+
+```powershell
+npm run backend:up:windows -- --variant cpu --primary-url http://192.168.2.22:8000 --auto-start
+```
+
+Keep clients pointed at the **local** address. Stop and restart an already
+running backend to apply the option. Without `--primary-url` or `PII_PRIMARY_URL`,
+requests are handled locally. The remote must report a loaded model before
+any request content is forwarded; dispatched requests are never retried.
+Use only a trusted remote: it receives unmasked content and proxy credentials.
+
+On macOS, optionally set `PII_MACOS_AWAKE_ON_AC=1` in the backend's environment
+(or LaunchAgent). It holds a system sleep assertion on AC power during model
+and proxy requests, including streaming. It does not keep the display awake
+or override sleep when the lid closes.
+
 The TypeScript launcher uses Bun (the repo's existing runtime). It creates
-`packages/backend/.venv`, installs CPU dependencies, and
+the selected virtual environment under `packages/backend`, installs its dependencies, and
 starts detection and the LLM proxy at `http://127.0.0.1:8000`. No virtualenv
-activation is needed. First setup installs the ONNX exporter dependencies,
+activation is needed. For the ONNX variants, first setup installs the ONNX exporter dependencies,
 exports the Korean NER model to INT8 ONNX under `packages/backend/.cache`,
 and downloads OPF weights. Both models must load successfully before the server
 starts. Subsequent runs reuse the exported weights. `KNER_ONNX_PATH` can point
 to an already exported Korean model instead. After setup,
-use `--skip-install` to skip dependency installation; `--port 8001` selects another
+use `--skip-install` to skip dependency installation. `cuda-fp16` downloads the
+original model weights instead of exporting ONNX. `--port 8001` selects another
 port and `--python-version 3.12` selects the Python version when creating the venv.
 Stop with Ctrl+C.
 

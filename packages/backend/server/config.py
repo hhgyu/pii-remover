@@ -143,6 +143,7 @@ class Settings:
     url_policy: UrlPolicy
     private_url_hosts: tuple[str, ...]
     disabled_categories: frozenset[str]
+    torch_cuda: bool = False
 
 
 @lru_cache(maxsize=1)
@@ -154,6 +155,7 @@ def get_settings() -> Settings:
     """
 
     return Settings(
+        torch_cuda=_env_str("PII_INFERENCE_BACKEND", "onnx") == "torch",
         device=_normalise_device(_env_str("OPF_DEVICE", "cpu")),
         host=_env_str("OPF_HOST", "0.0.0.0"),
         port=_env_int("OPF_PORT", 8000),
@@ -253,6 +255,7 @@ class KoreanNerSettings:
     device: Device
     min_confidence: float
     preload: bool
+    torch_cuda: bool = False
 
 
 @lru_cache(maxsize=1)
@@ -260,6 +263,7 @@ def get_korean_ner_settings() -> KoreanNerSettings:
     """Return the Korean NER settings singleton (Phase 7)."""
 
     return KoreanNerSettings(
+        torch_cuda=_env_str("PII_INFERENCE_BACKEND", "onnx") == "torch",
         model_id=_env_str("KNER_MODEL_ID", "soddokayo/koelectra-base-klue-ner"),
         model_revision=os.environ.get("KNER_MODEL_REVISION") or None,
         hf_cache_dir=(

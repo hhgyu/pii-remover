@@ -51,8 +51,10 @@ if __name__ == "__main__":
     import sys
     # The script lives in scripts/, but server imports are rooted at backend/.
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-    model_path = prepare_korean_model()
-    os.environ["KNER_ONNX_PATH"] = str(model_path)
+    model_path = ""
+    if os.environ.get("PII_INFERENCE_BACKEND") != "torch":
+        model_path = str(prepare_korean_model())
+        os.environ["KNER_ONNX_PATH"] = model_path
     # Check both actual inference sessions, rather than relying on /health.
     from server.opf_runner import OpfRunner
     from server.korean_ner_runner import KoreanNerRunner
@@ -60,6 +62,9 @@ if __name__ == "__main__":
     opf.load()
     kner = KoreanNerRunner()
     kner.load()
+    expected = os.environ.get("PII_EXPECTED_PROVIDER")
+    if expected and opf.active_providers[:1] != [expected]:
+        sys.exit(f"Expected {expected}; OPF loaded {opf.active_providers}.")
     print("OPF and Korean NER model loading verified.", flush=True)
     # A small handoff file avoids parsing model/exporter output for the path.
-    Path(sys.argv[1]).write_text(str(model_path), encoding="utf-8")
+    Path(sys.argv[1]).write_text(model_path, encoding="utf-8")
