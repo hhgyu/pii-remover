@@ -13,11 +13,14 @@ from server.failover import try_remote
 
 
 @pytest.mark.parametrize(
-    ("health_status", "remote_status", "expected"),
-    [(200, 201, 201), (503, 201, 202), (200, None, 502)],
+    ("health_status", "loaded", "idle_unloaded", "remote_status", "expected"),
+    [(200, True, False, 201, 201), (503, True, False, 201, 202),
+     (200, True, False, None, 502), (200, False, True, 201, 201),
+     (200, False, False, 201, 202)],
 )
 def test_forward_only_after_health_check(
-    health_status: int, remote_status: int | None, expected: int
+    health_status: int, loaded: bool, idle_unloaded: bool,
+    remote_status: int | None, expected: int
 ) -> None:
     dispatched: list[bytes] = []
 
@@ -27,7 +30,9 @@ def test_forward_only_after_health_check(
 
     def transport(request: httpx.Request) -> httpx.Response:
         if request.url.path == "/health":
-            return httpx.Response(health_status, json={"ok": True, "model_loaded": True})
+            return httpx.Response(health_status, json={
+                "ok": True, "model_loaded": loaded, "idle_unloaded": idle_unloaded,
+            })
         dispatched.append(request.content)
         assert request.url.query == b"x=1"
         if remote_status is None:
@@ -55,4 +60,4 @@ def test_forward_only_after_health_check(
     assert response.status_code == expected
     if expected in (201, 202):
         assert response.content == (b"remote" if expected == 201 else b"sample")
-    assert dispatched == ([] if health_status != 200 else [b"sample"])
+    assert dispatched == ([] if expected == 202 else [b"sample"])

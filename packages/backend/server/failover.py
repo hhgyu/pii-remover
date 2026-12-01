@@ -27,7 +27,9 @@ async def try_remote(
     try:
         health = await client.get(primary + "/health", timeout=0.7)
         state = health.json()
-        if not health.is_success or state.get("ok") is not True or state.get("model_loaded") is not True:
+        if not health.is_success or state.get("ok") is not True:
+            return None
+        if state.get("model_loaded") is not True and state.get("idle_unloaded") is not True:
             return None
     except (httpx.RequestError, ValueError, AttributeError):
         return None

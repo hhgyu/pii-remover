@@ -99,8 +99,9 @@ npm run backend:up:windows -- --variant cpu --primary-url http://192.168.2.22:80
 
 Keep clients pointed at the **local** address. Stop and restart an already
 running backend to apply the option. Without `--primary-url` or `PII_PRIMARY_URL`,
-requests are handled locally. The remote must report a loaded model before
-any request content is forwarded; dispatched requests are never retried.
+requests are handled locally. The remote must report a loaded model or a model
+unloaded due to idleness before request content is forwarded. An idle model
+reloads on demand. Dispatched requests are never retried.
 Use only a trusted remote: it receives unmasked content and proxy credentials.
 
 On macOS, optionally set `PII_MACOS_AWAKE_ON_AC=1` in the backend's environment
