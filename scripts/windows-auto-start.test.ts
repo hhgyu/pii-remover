@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { backendReady, backgroundLaunchCommand, registerAutoStart, removeAutoStart, startupEntryPath, startupRunner } from "./windows-auto-start.js";
@@ -55,8 +55,14 @@ describe("Windows login startup", () => {
     const root = mkdtempSync(join(tmpdir(), "pii-startup-test-"));
     try {
       const options = { appData: join(root, "AppData"), backend: join(root, "한글 & backend"), bun: "C:\\bun.exe", script: "D:\\start.ts", host: "127.0.0.1", port: "8000" };
+      const directory = dirname(startupEntryPath(options.appData));
+      mkdirSync(directory, { recursive: true });
+      const legacy = join(directory, "pii-remover-backend.vbs");
+      writeFileSync(legacy, "");
       const first = registerAutoStart(options);
       expect(first.entry).toBe(startupEntryPath(options.appData));
+      expect(first.entry).toBe(join(directory, "PII Remover Backend.vbs"));
+      expect(existsSync(legacy)).toBe(false);
       const vbs = readFileSync(first.entry, "utf16le");
       expect(vbs.startsWith("\uFEFF")).toBe(true);
       expect(vbs).toContain("-WindowStyle Hidden");

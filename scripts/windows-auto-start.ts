@@ -25,10 +25,14 @@ export async function backendReady(url: string, provider?: string): Promise<bool
   } catch { return false; }
 }
 
-const startupFilename = "pii-remover-backend.vbs";
+const startupFilename = "PII Remover Backend.vbs";
 
 export function startupEntryPath(appData: string): string {
   return join(appData, "Microsoft", "Windows", "Start Menu", "Programs", "Startup", startupFilename);
+}
+
+function legacyStartupEntryPath(appData: string): string {
+  return join(dirname(startupEntryPath(appData)), "pii-remover-backend.vbs");
 }
 
 function psLiteral(value: string): string {
@@ -67,12 +71,15 @@ export function registerAutoStart(options: StartupOptions & { appData: string; b
   if (!statSync(startupDirectory).isDirectory()) throw new Error(`Startup path is not a directory: ${startupDirectory}`);
   // VBScript on Windows uses UTF-16LE with a BOM for Unicode paths.
   writeFileSync(entry, "\uFEFF" + vbs, "utf16le");
+  rmSync(legacyStartupEntryPath(options.appData), { force: true });
   return { entry, log, runner };
 }
 
 export function removeAutoStart(appData: string): boolean {
   const entry = startupEntryPath(appData);
-  const existed = existsSync(entry);
+  const legacy = legacyStartupEntryPath(appData);
+  const existed = existsSync(entry) || existsSync(legacy);
   rmSync(entry, { force: true });
+  rmSync(legacy, { force: true });
   return existed;
 }
