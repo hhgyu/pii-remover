@@ -158,7 +158,7 @@ async function main() {
     }
     const startup = registerAutoStart({ appData: appData!, backend, bun: process.execPath, script: fileURLToPath(import.meta.url), host, port, variant, primaryUrl });
     console.log(`Windows login auto-start registered for http://${host}:${port}.`);
-    console.log(`Log: ${startup.log}`);
+    console.log(`Daily logs: ${dirname(startup.log)}\\windows-backend-YYYY-MM-DD.log`);
     if (!foreground) {
       const probeHost = host === "0.0.0.0" ? "127.0.0.1" : host === "::" ? "[::1]" : host.includes(":") ? `[${host}]` : host;
       const healthUrl = `http://${probeHost}:${port}/health`;
@@ -179,10 +179,10 @@ async function main() {
           console.log(`Background server ready at http://${host}:${port}. You can close this terminal.`);
           return;
         }
-        if (Date.now() >= nextUpdate) { console.log(`Still waiting; see ${startup.log}`); nextUpdate += 30_000; }
+        if (Date.now() >= nextUpdate) { console.log(`Still waiting; see daily logs in ${dirname(startup.log)}`); nextUpdate += 30_000; }
         await new Promise((resolve) => setTimeout(resolve, 1000));
       }
-      throw new Error(`Background server did not become ready within 120 seconds. See ${startup.log}`);
+      throw new Error(`Background server did not become ready within 120 seconds. See daily logs in ${dirname(startup.log)}`);
     }
     console.log("Running in the foreground now; future logins will start it in the background.");
   }

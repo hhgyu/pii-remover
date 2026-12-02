@@ -47,8 +47,8 @@ describe("Windows login startup", () => {
     expect(script).toContain("'\"--skip-install\"', '\"--host\"', '\"127.0.0.1\"', '\"--port\"', '\"8000\"'");
     expect(script).toContain("'\"--variant\"', '\"cuda-fp16\"'");
     expect(script).toContain("'\"--primary-url\"', '\"http://192.168.2.22:8000\"'");
-    expect(script).toContain("-RedirectStandardOutput 'D:\\repo\\startup.log'");
-    expect(script).toContain("-RedirectStandardError 'D:\\repo\\startup.log.error.log'");
+    expect(script).toContain("run-windows-background.ts");
+    expect(script).not.toContain("-RedirectStandard");
   });
 
   test("registration updates one entry; removal is idempotent and preserves logs", () => {

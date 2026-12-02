@@ -41,14 +41,17 @@ function psLiteral(value: string): string {
 
 type StartupOptions = { bun: string; script: string; host: string; port: string; variant?: string; primaryUrl?: string };
 
-export function startupRunner(options: StartupOptions & { log: string }): string {
-  const args = [options.script, "--skip-install", "--host", options.host, "--port", options.port];
+export function startupRunner(options: StartupOptions & { log: string }, legacy = false): string {
+  const args = [
+    ...(legacy ? [] : [join(dirname(options.script), "run-windows-background.ts"), dirname(options.log)]),
+    options.script, "--skip-install", "--host", options.host, "--port", options.port,
+  ];
   if (options.variant) args.push("--variant", options.variant);
   if (options.primaryUrl) args.push("--primary-url", options.primaryUrl);
   return [
     "$ErrorActionPreference = 'Stop'",
     `$arguments = @(${args.map(value => psLiteral('"' + value.replaceAll('"', '\\"') + '"')).join(", ")})`,
-    `$process = Start-Process -FilePath ${psLiteral(options.bun)} -ArgumentList $arguments -WindowStyle Hidden -RedirectStandardOutput ${psLiteral(options.log)} -RedirectStandardError ${psLiteral(options.log + ".error.log")} -Wait -PassThru`,
+    `$process = Start-Process -FilePath ${psLiteral(options.bun)} -ArgumentList $arguments -WindowStyle Hidden${legacy ? ` -RedirectStandardOutput ${psLiteral(options.log)} -RedirectStandardError ${psLiteral(options.log + ".error.log")}` : ""} -Wait -PassThru`,
     "exit $process.ExitCode",
     "",
   ].join("\r\n");

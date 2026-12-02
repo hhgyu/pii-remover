@@ -137,8 +137,10 @@ can be closed. An already healthy server is reused.
 At the next login, the server starts in a hidden window using `--skip-install`.
 Repeating registration updates the existing entry with the new host and port.
 Bun, Python, and the repository must remain at their registered locations.
-Logs go to `packages/backend/.cache/windows-startup.log` (replaced each login).
-Server diagnostics and errors go to `windows-startup.log.error.log` in the same directory.
+Background runs append to `packages/backend/.cache/windows-backend-YYYY-MM-DD.log`.
+Standard output, errors, server PID and launcher exit status are kept together.
+The launcher retains the five most recent dated log files and leaves older
+`windows-startup.log` files from previous versions untouched.
 To register auto-start but run in the current terminal for debugging:
 
 ```powershell
